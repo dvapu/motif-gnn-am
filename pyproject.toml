@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "motif-gnn-aml"
+version = "0.2.0"
+description = "Leakage-free hybrid temporal graph motif mining and GNN benchmark for financial forensics and anti-money laundering"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Dang Van Anh Phu", email = "kiemsip@gmail.com"}
+]
+dependencies = [
+    "numpy>=1.26.0",
+    "pandas>=2.1.0",
+    "networkx>=3.2.0",
+    "scikit-learn>=1.4.0",
+    "torch>=2.1.0",
+    "torch-geometric>=2.5.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-v"

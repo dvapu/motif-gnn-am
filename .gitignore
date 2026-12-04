@@ -1,0 +1,40 @@
+# Python & Virtual Environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment & Secrets
+.env
+.env.*
+
+# Large Raw Datasets & Binary Artifacts (never commit raw multi-hundred-MB datasets)
+*.csv
+*.parquet
+*.tsv
+*.rar
+*.zip
+*.7z
+*.tar.gz
+*.exe
+*.bin
+*.pt
+*.pth
+*.ckpt
+data/raw/
+data/generated/
+data/datasets/
+
+# Keep small reproducible benchmark tables if explicitly placed in results/benchmarks/
+!results/benchmarks/*.csv
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
