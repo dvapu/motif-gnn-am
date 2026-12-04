@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use motif-gnn-am in your research, please cite it using the metadata below."
+title: "Motif-GNN-AML: Leakage-Free Temporal Graph Motif Mining & GNN Benchmark for Financial Forensics"
+abstract: >-
+  Motif-GNN-AML is an open-source research benchmark for anti-money laundering (AML)
+  and financial forensics on temporal transaction graphs. It combines causal structural
+  motif mining (fan-out, fan-in, rapid pass-through, and bounded cycles), Louvain
+  community propagation, chronological behavioral profiling, and split-isolated Graph
+  Neural Networks (MLP, GCN, GraphSAGE, Residual GraphSAGE, GAT) under zero-leakage
+  temporal splits across Elliptic Bitcoin, PaySim, and controlled synthetic banking graphs.
+authors:
+  - family-names: "Dang"
+    given-names: "Van Anh Phu"
+    orcid: "https://orcid.org/0009-0009-5806-7826"
+    affiliation: "Ho Chi Minh City University of Industry and Trade (HUIT), Ho Chi Minh City, Vietnam"
+type: software
+version: "0.2.0"
+date-released: "2026-12-04"
+license: MIT
+repository-code: "https://github.com/dvapu/motif-gnn-am"
+url: "https://github.com/dvapu/motif-gnn-am"
+keywords:
+  - anti-money laundering
+  - financial forensics
+  - graph neural networks
+  - temporal graph mining
+  - motif mining
+  - PyTorch Geometric
+  - leakage-free evaluation

@@ -1,6 +1,7 @@
 # Motif-GNN-AML: Leakage-Free Temporal Graph Motif Mining & GNN Benchmark for Financial Forensics
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/dvapu/motif-gnn-am/actions/workflows/ci.yml/badge.svg)](https://github.com/dvapu/motif-gnn-am/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0009--5806--7826-a6ce39.svg)](https://orcid.org/0009-0009-5806-7826)
 
@@ -38,10 +39,14 @@ Chronological Transaction Stream (t_1 <= t_2 <= ... <= t_N)
         ├──▶ [3] Causal Behavioral Profiling (src/motif_gnn_aml/behavior.py)
         │        • Rolling historical baselines strictly from transactions < t
         │
-        └──▶ [4] Split-Isolated GNN & Baselines (src/motif_gnn_aml/models.py)
-                 • Train-only StandardScaler (features.py)
-                 • Validation PR-AUC early stopping (MLP, GCN, GraphSAGE, GAT)
-                 • Strict hold-out / future-step evaluation (evaluation.py)
+        ├──▶ [4] Split-Isolated GNN & Baselines (src/motif_gnn_aml/models.py)
+        │        • Train-only StandardScaler (features.py)
+        │        • Validation PR-AUC early stopping (MLP, GCN, GraphSAGE, ResidualGraphSAGE, GAT)
+        │        • Optional FocalCrossEntropyLoss for extreme class imbalance
+        │        • Strict hold-out eval, bootstrap CIs & calibration (evaluation.py)
+        │
+        └──▶ [5] Subgraph Explainability & Witness Export (src/motif_gnn_aml/explainability.py)
+                 • Forensic evidence synthesis, Graphviz DOT & Markdown case-study reports
 ```
 
 ---
@@ -99,10 +104,16 @@ pip install -e .
 # Run full test suite including automated zero-leakage & causal audit tests
 pytest tests/ -v
 
+# Run CLI zero-leakage audit or synthetic benchmark
+python -m motif_gnn_aml.cli audit --seeds 42 123
+python -m motif_gnn_aml.cli synthetic --arch res_graphsage --seed 42
+
 # Reproduce multi-seed ablation benchmarks
 # (Set AML_DATA_ROOT to directory containing elliptic_bitcoin_dataset/ and paysim_dataset/)
 python scripts/run_ablation.py
 ```
+
+Citation metadata is provided in [`CITATION.cff`](CITATION.cff).
 
 ---
 

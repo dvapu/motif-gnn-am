@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.11"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONUNBUFFERED: "1"
+  OMP_NUM_THREADS: "1"
+
+jobs:
+  tests:
+    name: pytest & leakage audit (Python 3.11, CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.txt
+
+      - name: Install CPU-only PyTorch and dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple torch
+          python -m pip install torch-geometric pytest pandas numpy scikit-learn networkx
+          python -m pip install --no-deps -e .
+
+      - name: Run unit tests & zero-leakage audit
+        run: python -m pytest tests/ -v
+
+      - name: CLI smoke test
+        run: |
+          python -m motif_gnn_aml.cli --help
+          python -m motif_gnn_aml.cli audit --seeds 42
+
+  metadata:
+    name: Validate CITATION.cff
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate CITATION.cff schema
+        run: |
+          python -m pip install --quiet pyyaml
+          python - <<'PY'
+          import pathlib, sys, yaml
+          data = yaml.safe_load(pathlib.Path("CITATION.cff").read_text(encoding="utf-8"))
+          for key in ("cff-version", "message", "title", "authors", "version", "license"):
+              if key not in data:
+                  sys.exit(f"Missing required key: {key}")
+          print(f"CITATION.cff OK: {data['title']} v{data['version']}")
+          PY

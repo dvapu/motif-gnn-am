@@ -4,7 +4,9 @@ Supports:
 - MLPBaseline (tabular node features only, ignoring graph edges)
 - GCNModel (2-layer GCNConv / pure PyTorch normalized adjacency fallback)
 - GraphSAGEModel (2-layer SAGEConv)
+- ResidualGraphSAGE (gated ego-neighbor residual SAGEConv + LayerNorm)
 - GATModel (2-layer GATConv)
+- FocalCrossEntropyLoss (optional focal loss for extreme class imbalance)
 
 Validation PR-AUC is used to select the best checkpoint; test_mask is never
 accessed during training, scaling, or model selection.
@@ -58,6 +60,86 @@ class PurePyTorchGCN(nn.Module):
         return self.fc2(h)
 
 
+class FocalCrossEntropyLoss(nn.Module):
+    """Focal loss for extreme class imbalance in AML transaction graphs."""
+
+    def __init__(
+        self,
+        alpha: float | torch.Tensor = 0.75,
+        gamma: float = 2.0,
+        reduction: str = "mean",
+    ):
+        super().__init__()
+        self.register_buffer("alpha", torch.as_tensor(alpha, dtype=torch.float32))
+        self.gamma = float(gamma)
+        self.reduction = reduction
+
+    def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+        targets_l = targets.long().view(-1)
+        log_probs = F.log_softmax(logits, dim=-1)
+        log_pt = log_probs.gather(1, targets_l.unsqueeze(1)).squeeze(1)
+        pt = log_pt.exp().clamp(min=1e-7, max=1.0)
+        alpha = self.alpha.to(logits.device)
+        if alpha.numel() == 1:
+            alpha_t = alpha * targets_l.float() + (1.0 - alpha) * (1.0 - targets_l.float())
+        else:
+            alpha_t = alpha[targets_l]
+        loss = -alpha_t * (1.0 - pt).pow(self.gamma) * log_pt
+        if self.reduction == "mean":
+            return loss.mean()
+        if self.reduction == "sum":
+            return loss.sum()
+        return loss
+
+
+class GatedSAGEBlock(nn.Module):
+    """SAGEConv + LayerNorm + learned ego/neighbor gated residual block."""
+
+    def __init__(self, in_dim: int, out_dim: int, dropout: float = GNN_DROPOUT):
+        super().__init__()
+        from torch_geometric.nn import SAGEConv
+
+        self.conv = SAGEConv(in_dim, out_dim, aggr="mean", normalize=False)
+        self.norm = nn.LayerNorm(out_dim)
+        self.gate = nn.Linear(2 * out_dim, out_dim)
+        self.skip = nn.Linear(in_dim, out_dim) if in_dim != out_dim else nn.Identity()
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
+        h_neigh = self.conv(x, edge_index)
+        h_ego = self.skip(x)
+        g = torch.sigmoid(self.gate(torch.cat([h_ego, h_neigh], dim=-1)))
+        h = g * h_neigh + (1.0 - g) * h_ego
+        h = F.relu(self.norm(h))
+        return self.dropout(h)
+
+
+class ResidualGraphSAGE(nn.Module):
+    """Residual GraphSAGE with LayerNorm and ego-neighbor gating (2-class logits)."""
+
+    def __init__(
+        self,
+        in_dim: int,
+        hidden_dim: int = GNN_HIDDEN_DIM,
+        num_layers: int = 2,
+        dropout: float = GNN_DROPOUT,
+        out_dim: int = 2,
+    ):
+        super().__init__()
+        self.in_proj = nn.Linear(in_dim, hidden_dim)
+        self.blocks = nn.ModuleList(
+            [GatedSAGEBlock(hidden_dim, hidden_dim, dropout=dropout) for _ in range(num_layers)]
+        )
+        self.head = nn.Linear(hidden_dim, out_dim)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
+        h = self.dropout(F.relu(self.in_proj(x)))
+        for block in self.blocks:
+            h = block(h, edge_index)
+        return self.head(h)
+
+
 def _build_sparse_norm_adj(num_nodes: int, edge_index: torch.Tensor) -> torch.Tensor:
     """Build symmetric normalized sparse adjacency matrix D^{-1/2} (A + I) D^{-1/2}."""
     if edge_index.numel() > 0:
@@ -92,6 +174,12 @@ def _create_model(
 
     try:
         from torch_geometric.nn import GATConv, GCNConv, SAGEConv
+
+        if arch_l == "res_graphsage":
+            return (
+                ResidualGraphSAGE(in_dim, hidden_dim, num_layers=2, dropout=dropout, out_dim=2),
+                "ResidualGraphSAGE (PyG Gated SAGEConv)",
+            )
 
         if arch_l == "graphsage":
             class PyGGraphSAGE(nn.Module):
@@ -161,6 +249,7 @@ def train_and_evaluate_model(
     seed: int = RANDOM_SEED,
     max_pos_weight: float = 10.0,
     val_every: int = 5,
+    loss_type: str = "ce",
 ) -> tuple[np.ndarray, dict]:
     """Train a node classifier using train_mask and select best epoch on val_mask PR-AUC."""
     torch.manual_seed(seed)
@@ -185,6 +274,11 @@ def train_and_evaluate_model(
     class_weights = torch.tensor([1.0, pos_weight], dtype=torch.float32)
 
     optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
+    criterion = (
+        FocalCrossEntropyLoss(alpha=class_weights, gamma=2.0)
+        if loss_type.lower() == "focal"
+        else None
+    )
 
     best_val_pr_auc = -1.0
     best_epoch = 0
@@ -197,7 +291,10 @@ def train_and_evaluate_model(
         model.train()
         optimizer.zero_grad()
         logits = model(x_tensor, graph_input)
-        loss = F.cross_entropy(logits[train_t], y_tensor[train_t], weight=class_weights)
+        if criterion is not None:
+            loss = criterion(logits[train_t], y_tensor[train_t])
+        else:
+            loss = F.cross_entropy(logits[train_t], y_tensor[train_t], weight=class_weights)
         loss.backward()
         optimizer.step()
         final_loss = float(loss.item())

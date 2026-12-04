@@ -26,6 +26,9 @@ dev = [
     "pytest>=8.0.0",
 ]
 
+[project.scripts]
+motif-gnn-aml = "motif_gnn_aml.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
