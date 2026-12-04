@@ -1,9 +1,8 @@
-"""Real-world and controlled benchmark dataset loaders with strict temporal splits.
+"""Temporal AML dataset loaders and synthetic graph generator.
 
-All loaders guarantee:
-1. Zero ground-truth label leakage into node/edge features.
-2. Strict chronological train / validation / test isolation.
-3. No synthetic oversampling on validation or test splits.
+Provides loaders for Elliptic Bitcoin and PaySim with chronological
+train/validation/test splits, plus a deterministic synthetic transaction
+graph generator with no label-derived node attributes.
 """
 
 from dataclasses import dataclass
@@ -20,7 +19,7 @@ from motif_gnn_aml.config import DATA_ROOT, RANDOM_SEED
 
 @dataclass
 class GraphBenchmarkData:
-    """Standardized graph benchmark container for tabular, GNN, and hybrid models."""
+    """Container for graph benchmark features, splits, and metadata."""
 
     name: str
     x_raw: np.ndarray
@@ -39,16 +38,11 @@ def load_elliptic_bitcoin(
     train_end_step: int = 27,
     val_end_step: int = 34,
 ) -> GraphBenchmarkData:
-    """Load the full Elliptic Bitcoin transaction graph with Weber et al. temporal split.
+    """Load the Elliptic Bitcoin graph with a temporal train/val/test split.
 
-    Nodes: 203,769 Bitcoin transactions across 49 discrete time steps.
-    Edges: 234,355 directed payment flows.
-    Split:
-      - Train: labeled transactions in steps 1..27
-      - Val:   labeled transactions in steps 28..34
-      - Test:  labeled transactions in steps 35..49
-    Unlabeled ('unknown') transactions remain in the graph for structural message passing
-    but are excluded from supervised loss and evaluation masks.
+    Contains 203,769 transaction nodes and 234,355 directed edges across 49
+    time steps (train 1..27, val 28..34, test 35..49). Unlabeled nodes remain
+    in the graph for message passing but are excluded from supervised masks.
     """
     elliptic_dir = os.path.join(data_root, "elliptic_bitcoin_dataset")
     feat_path = os.path.join(elliptic_dir, "elliptic_txs_features.csv")
@@ -85,13 +79,13 @@ def load_elliptic_bitcoin(
     src_arr = src_idx[valid_edges].to_numpy(dtype=np.int64)
     dst_arr = dst_idx[valid_edges].to_numpy(dtype=np.int64)
 
-    # Enforce strictly causal edges (u -> v only if step[u] <= step[v])
+    # Keep causal edges only (u -> v when step[u] <= step[v]).
     causal_edge_mask = steps[src_arr] <= steps[dst_arr]
     src_arr = src_arr[causal_edge_mask]
     dst_arr = dst_arr[causal_edge_mask]
     edge_index = np.vstack([src_arr, dst_arr])
 
-    # Compute causal structural & motif features from graph topology up to node step
+    # Causal structural features derived from edges up to the node step.
     in_deg = np.bincount(dst_arr, minlength=num_nodes).astype(np.float32)
     out_deg = np.bincount(src_arr, minlength=num_nodes).astype(np.float32)
     log_in = np.log1p(in_deg)
@@ -159,10 +153,11 @@ def load_paysim_temporal(
     train_end_step: int = 28,
     val_end_step: int = 36,
 ) -> GraphBenchmarkData:
-    """Load real PaySim TRANSFER + CASH_OUT stream as a causal transaction interaction graph.
+    """Load PaySim TRANSFER and CASH_OUT events as a causal transaction graph.
 
-    Deliberately excludes PaySim balance-error columns (oldbalanceOrg/newbalanceOrig)
-    to avoid simulator accounting shortcuts and isolate intrinsic + causal graph signals.
+    Excludes PaySim balance columns (``oldbalanceOrg``, ``newbalanceOrig``)
+    so models rely on transaction amounts, timing, and graph structure rather
+    than simulator accounting artifacts.
     """
     paysim_path = os.path.join(data_root, "paysim_dataset", "PS_20174392719_1491204439457_log.csv")
     if not os.path.exists(paysim_path):
@@ -183,7 +178,7 @@ def load_paysim_temporal(
     origs = df["nameOrig"].astype(str).tolist()
     dests = df["nameDest"].astype(str).tolist()
 
-    # Causal rolling graph features and directed temporal transaction links (prev -> curr)
+    # Rolling graph features and directed links between sequential occurrences (prev -> curr).
     dest_count: dict[str, int] = {}
     dest_sum_amt: dict[str, float] = {}
     dest_last_tx: dict[str, int] = {}
@@ -290,11 +285,10 @@ def generate_leakage_free_synthetic(
     num_normal_tx: int = 1500,
     seed: int = RANDOM_SEED,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Generate a deterministic synthetic banking AML graph WITHOUT label leakage.
+    """Generate a deterministic synthetic AML transaction graph.
 
-    Unlike earlier coursework generators, `monthly_income` is sampled from an
-    identical distribution across all accounts and no leaked `baseline_risk` or
-    `account_type` indicator is emitted as a model feature.
+    Samples ``monthly_income`` from the same distribution for all accounts and
+    omits label-derived fields such as ``baseline_risk`` or ``account_type``.
     """
     random.seed(seed)
     np.random.seed(seed)
@@ -337,7 +331,7 @@ def generate_leakage_free_synthetic(
         })
         tx_idx += 1
 
-    # 2. Inject realistic AML topologies (scaled safely to num_accounts)
+    # 2. Inject synthetic AML motif topologies scaled to num_accounts.
     num_syndicates = min(4, num_accounts // 22)
     if num_syndicates == 0:
         raise ValueError(f"num_accounts must be >= 22 to inject AML syndicates, got {num_accounts}")

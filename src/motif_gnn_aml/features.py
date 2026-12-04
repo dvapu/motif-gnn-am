@@ -1,10 +1,8 @@
-"""Leakage-free feature engineering and train-only normalization.
+"""Node feature extraction and train-split standardization.
 
-Strictly enforces:
-1. No ground-truth labels (is_suspicious, isFraud, class) or label-derived
-   attributes (e.g. account_type='MULE', leaked baseline_risk) may enter X.
-2. StandardScaler is fitted EXCLUSIVELY on train_mask rows and then applied
-   to val_mask and test_mask rows.
+Builds eight observable node features from account metadata, graph degrees,
+and upstream unsupervised signals, and fits ``StandardScaler`` on the
+training split only.
 """
 
 import math
@@ -33,10 +31,10 @@ def extract_node_features(
     community_results: dict[str, dict],
     behavior_results: dict[str, dict],
 ) -> tuple[list[str], np.ndarray, np.ndarray, pd.DataFrame]:
-    """Build 8 strictly observable, zero-leakage node features and ground-truth labels.
+    """Build the 8 observable node features and binary account labels.
 
-    Unlike earlier prototypes, this deliberately excludes `baseline_risk` and
-    `account_type`, which previously encoded ground-truth labels.
+    Excludes ``baseline_risk`` and ``account_type`` so label-derived attributes
+    do not enter the feature matrix.
     """
     node_ids = [str(a) for a in accounts_df["account_id"].tolist()]
 
@@ -107,7 +105,7 @@ def scale_features_by_train_mask(
     x_raw: np.ndarray,
     train_mask: np.ndarray,
 ) -> tuple[np.ndarray, StandardScaler]:
-    """Fit StandardScaler strictly on training rows and transform all rows."""
+    """Fit StandardScaler on train_mask rows and transform all rows."""
     if not np.any(train_mask):
         raise ValueError("train_mask must contain at least one True entry")
 

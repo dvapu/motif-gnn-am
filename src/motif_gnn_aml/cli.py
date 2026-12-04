@@ -1,4 +1,4 @@
-"""Command-line interface for the motif-gnn-aml research package.
+"""Command-line entry point for motif-gnn-aml.
 
 Subcommands:
     python -m motif_gnn_aml.cli synthetic --arch res_graphsage --seed 42
@@ -65,13 +65,13 @@ def _cmd_synthetic(args: argparse.Namespace) -> int:
         print(json.dumps(payload, indent=2))
         return 0
 
-    print(f"Motif-GNN-AML Synthetic Benchmark (arch={args.arch}, seed={args.seed})")
-    print(f"Nodes: {res['graph_summary']['num_nodes']} | Edges: {res['graph_summary']['num_edges']}")
+    print(f"arch={args.arch} seed={args.seed}")
+    print(f"Nodes: {res['graph_summary']['num_nodes']}  Edges: {res['graph_summary']['num_edges']}")
     for variant, metrics in res["test_metrics"].items():
         print(
-            f"  {variant:<18} | PR-AUC: {metrics['pr_auc']:.4f} | "
-            f"ROC-AUC: {metrics['roc_auc']:.4f} | F1: {metrics['f1']:.4f} | "
-            f"R@5%: {metrics['recall_at_5pct']:.4f}"
+            f"  {variant:<18} PR-AUC {metrics['pr_auc']:.4f}  "
+            f"ROC-AUC {metrics['roc_auc']:.4f}  F1 {metrics['f1']:.4f}  "
+            f"R@5% {metrics['recall_at_5pct']:.4f}"
         )
     return 0
 
@@ -154,38 +154,47 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         print(json.dumps({"reports": reports, "failures": failures}, indent=2))
         return 0 if failures == 0 else 1
 
-    print("Zero-Leakage Scientific Audit — motif-gnn-am")
-    print("=" * 60)
+    print(f"motif-gnn-am audit (seeds: {', '.join(str(r['seed']) for r in reports)})")
     for rep in reports:
         print(f"seed={rep['seed']}")
         for chk in rep["checks"]:
             tag = "PASS" if chk["passed"] else "FAIL"
             print(f"  [{tag}] {chk['name']:<28} {chk['detail']}")
     total = sum(len(r["checks"]) for r in reports)
-    print("-" * 60)
-    print(f"Summary: {total - failures}/{total} checks passed.")
+    print(f"{total - failures}/{total} checks passed.")
     return 0 if failures == 0 else 1
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="motif-gnn-aml",
-        description="Leakage-free temporal graph motif mining and GNN benchmark for AML.",
+        description="Temporal motif mining and GNN benchmarks for anti-money laundering.",
     )
     parser.add_argument("--version", action="version", version=f"motif-gnn-aml {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_syn = sub.add_parser("synthetic", help="Run leakage-free synthetic AML benchmark.")
-    p_syn.add_argument("--arch", choices=SUPPORTED_ARCHS, default="graphsage")
-    p_syn.add_argument("--seed", type=int, default=config.RANDOM_SEED)
-    p_syn.add_argument("--accounts", type=int, default=420)
-    p_syn.add_argument("--normal-tx", type=int, default=1500)
-    p_syn.add_argument("--json", action="store_true")
+    p_syn = sub.add_parser("synthetic", help="Train a model on the synthetic graph and print metrics.")
+    p_syn.add_argument(
+        "--arch",
+        choices=SUPPORTED_ARCHS,
+        default="graphsage",
+        help="model architecture (mlp, gcn, graphsage, res_graphsage, gat)",
+    )
+    p_syn.add_argument("--seed", type=int, default=config.RANDOM_SEED, help="random seed")
+    p_syn.add_argument("--accounts", type=int, default=420, help="number of synthetic accounts")
+    p_syn.add_argument("--normal-tx", type=int, default=1500, help="number of normal transactions")
+    p_syn.add_argument("--json", action="store_true", help="print output as JSON")
     p_syn.set_defaults(func=_cmd_synthetic)
 
-    p_aud = sub.add_parser("audit", help="Run automated zero-leakage integrity checks.")
-    p_aud.add_argument("--seeds", type=int, nargs="+", default=list(config.BENCHMARK_SEEDS))
-    p_aud.add_argument("--json", action="store_true")
+    p_aud = sub.add_parser("audit", help="Run split-isolation and label-invariance checks.")
+    p_aud.add_argument(
+        "--seeds",
+        type=int,
+        nargs="+",
+        default=list(config.BENCHMARK_SEEDS),
+        help="random seeds to check",
+    )
+    p_aud.add_argument("--json", action="store_true", help="print output as JSON")
     p_aud.set_defaults(func=_cmd_audit)
 
     return parser

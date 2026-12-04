@@ -1,11 +1,8 @@
-"""Temporal graph motif mining detectors for AML financial forensics.
+"""Temporal subgraph motif detectors for directed transaction graphs.
 
-Implements:
-1. Fan-Out detector (two-pointer temporal sliding window)
-2. Fan-In detector (two-pointer temporal sliding window)
-3. Rapid Pass-Through detector (O(N log N) sorted temporal pairing)
-4. Bounded Cycle detector (simple_cycles with temporal proximity check)
-5. BFS chain traversal & VF2 subgraph isomorphism matching
+Implements sliding-window fan-out and fan-in detectors, sorted-timestamp
+pass-through pairing, bounded cycle detection, BFS traversal, and VF2
+template matching.
 """
 
 from bisect import bisect_right
@@ -343,7 +340,7 @@ def vf2_motif_search(
     motif_type: str = "triangle_cycle",
     limit: int = 100,
 ) -> list[dict]:
-    """Subgraph isomorphism matching for canonical AML structural motif templates."""
+    """Match fixed AML structural templates via VF2 subgraph isomorphism."""
     simple_graph = nx.DiGraph()
     for u, v in graph.edges():
         if u != v:

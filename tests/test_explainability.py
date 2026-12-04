@@ -95,6 +95,6 @@ def test_export_case_study_markdown(sample_inputs):
     exp_a = build_account_explanation("A", *sample_inputs)
     exp_b = build_account_explanation("B", {"risk_score": 0.2, "decision": "PASS"}, {}, {}, {})
     md = export_case_study_markdown([exp_b, exp_a], top_k=2)
-    assert md.startswith("# Forensic Case Study Report")
+    assert md.startswith("# Case Study Report")
     assert md.find("Case 1: Account `A`") < md.find("Case 2: Account `B`")
     assert "No explanations" in export_case_study_markdown([], top_k=3)

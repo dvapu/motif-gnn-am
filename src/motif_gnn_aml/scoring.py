@@ -1,4 +1,4 @@
-"""Multi-signal risk fusion and decision-support friction tiers."""
+"""Risk score aggregation and action threshold mapping."""
 
 from enum import Enum
 
@@ -27,7 +27,7 @@ def calculate_risk_scores(
     gnn_scores: dict[str, float],
     weights: dict[str, float] | None = None,
 ) -> dict[str, dict]:
-    """Combine Motif, Community, Behavioral, and GNN signals into [0.0, 1.0] risk."""
+    """Combine motif, community, behavioral, and GNN scores into [0.0, 1.0] risk."""
     if weights is None:
         w_m, w_c, w_b, w_g = WEIGHT_MOTIF, WEIGHT_COMMUNITY, WEIGHT_BEHAVIOR, WEIGHT_GNN
     else:

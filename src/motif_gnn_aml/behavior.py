@@ -1,4 +1,4 @@
-"""Causal chronological behavioral profiling with zero future lookahead."""
+"""Chronological behavioral scoring using prior account history only."""
 
 from collections import deque
 from datetime import timedelta
@@ -12,7 +12,7 @@ def score_transaction_behavior(
     history_baseline: dict,
     recent_burst_count: int = 0,
 ) -> dict:
-    """Score a single transaction strictly against prior historical baseline."""
+    """Score a single transaction against the account's prior baseline."""
     amt = float(tx_row["amount"])
     dest = str(tx_row["destination_account"])
     ts = pd.to_datetime(tx_row["timestamp"])
@@ -59,10 +59,10 @@ def compute_all_behavior_scores(
     transactions_df: pd.DataFrame,
     accounts_df: pd.DataFrame,
 ) -> dict[str, dict]:
-    """Compute causal behavioral anomaly scores in chronological order.
+    """Compute behavioral anomaly scores in chronological order.
 
-    For any transaction at time t, only statistics from transactions strictly prior
-    to t are visible. Ground-truth labels are never accessed.
+    At transaction time t, only transactions strictly before t contribute to
+    the running baseline. Transaction labels are never read.
     """
     df_sorted = transactions_df.copy()
     df_sorted["timestamp_dt"] = pd.to_datetime(df_sorted["timestamp"])

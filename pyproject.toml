@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "motif-gnn-aml"
 version = "0.2.0"
-description = "Leakage-free hybrid temporal graph motif mining and GNN benchmark for financial forensics and anti-money laundering"
+description = "Open-source package for temporal causal motif mining and anti-money-laundering graph neural network baselines."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}

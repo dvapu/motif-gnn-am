@@ -1,15 +1,8 @@
-"""Graph Neural Network and Tabular Baseline models with strict split isolation.
+"""Graph neural network and tabular baseline models for node classification.
 
-Supports:
-- MLPBaseline (tabular node features only, ignoring graph edges)
-- GCNModel (2-layer GCNConv / pure PyTorch normalized adjacency fallback)
-- GraphSAGEModel (2-layer SAGEConv)
-- ResidualGraphSAGE (gated ego-neighbor residual SAGEConv + LayerNorm)
-- GATModel (2-layer GATConv)
-- FocalCrossEntropyLoss (optional focal loss for extreme class imbalance)
-
-Validation PR-AUC is used to select the best checkpoint; test_mask is never
-accessed during training, scaling, or model selection.
+Includes an MLP baseline, two-layer GCN, GraphSAGE, GAT, a gated residual
+GraphSAGE variant, and an optional focal cross-entropy loss. Checkpoint
+selection uses validation PR-AUC without reading test labels.
 """
 
 import numpy as np
@@ -29,7 +22,7 @@ from motif_gnn_aml.config import (
 
 
 class MLPBaseline(nn.Module):
-    """Tabular-only 2-layer MLP baseline (ignores graph topology)."""
+    """Two-layer MLP baseline over node features without graph edges."""
 
     def __init__(self, in_dim: int, hidden_dim: int = GNN_HIDDEN_DIM, out_dim: int = 2, dropout: float = GNN_DROPOUT):
         super().__init__()
@@ -44,7 +37,7 @@ class MLPBaseline(nn.Module):
 
 
 class PurePyTorchGCN(nn.Module):
-    """Pure PyTorch 2-layer GCN fallback using sparse normalized adjacency."""
+    """Two-layer GCN fallback in pure PyTorch using sparse normalized adjacency."""
 
     def __init__(self, in_dim: int, hidden_dim: int = GNN_HIDDEN_DIM, out_dim: int = 2, dropout: float = GNN_DROPOUT):
         super().__init__()
@@ -61,7 +54,7 @@ class PurePyTorchGCN(nn.Module):
 
 
 class FocalCrossEntropyLoss(nn.Module):
-    """Focal loss for extreme class imbalance in AML transaction graphs."""
+    """Focal cross-entropy loss for class-imbalanced node classification."""
 
     def __init__(
         self,
@@ -93,7 +86,7 @@ class FocalCrossEntropyLoss(nn.Module):
 
 
 class GatedSAGEBlock(nn.Module):
-    """SAGEConv + LayerNorm + learned ego/neighbor gated residual block."""
+    """SAGEConv block with LayerNorm and an ego-neighbor sigmoid gate."""
 
     def __init__(self, in_dim: int, out_dim: int, dropout: float = GNN_DROPOUT):
         super().__init__()
@@ -115,7 +108,7 @@ class GatedSAGEBlock(nn.Module):
 
 
 class ResidualGraphSAGE(nn.Module):
-    """Residual GraphSAGE with LayerNorm and ego-neighbor gating (2-class logits)."""
+    """Two-layer gated residual GraphSAGE classifier returning 2-class logits."""
 
     def __init__(
         self,
@@ -251,7 +244,7 @@ def train_and_evaluate_model(
     val_every: int = 5,
     loss_type: str = "ce",
 ) -> tuple[np.ndarray, dict]:
-    """Train a node classifier using train_mask and select best epoch on val_mask PR-AUC."""
+    """Train a node classifier on train_mask and pick the best checkpoint by val_mask PR-AUC."""
     torch.manual_seed(seed)
     np.random.seed(seed)
 

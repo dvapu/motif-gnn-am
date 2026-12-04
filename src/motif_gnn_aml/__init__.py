@@ -1,4 +1,4 @@
-"""Leakage-free hybrid temporal graph motif mining and GNN benchmark for AML."""
+"""Temporal motif mining and GNN baselines for anti-money laundering."""
 
 __version__ = "0.2.0"
 __author__ = "Dang Van Anh Phu"

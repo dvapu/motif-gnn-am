@@ -1,4 +1,4 @@
-"""Strict split-isolated evaluation metrics for imbalanced AML detection."""
+"""Evaluation metrics, calibration diagnostics, and bootstrap tests."""
 
 from typing import Callable, Dict
 
@@ -28,7 +28,7 @@ def find_best_f1_threshold(
     y_prob: np.ndarray,
     grid: np.ndarray | None = None,
 ) -> float:
-    """Select the probability threshold maximizing F1 strictly on a validation split."""
+    """Select the threshold that maximizes F1 on a validation split."""
     if len(np.unique(y_true)) < 2:
         return 0.5
     if grid is None:
@@ -50,7 +50,7 @@ def evaluate_predictions(
     y_prob: np.ndarray,
     threshold: float = 0.5,
 ) -> dict:
-    """Compute imbalanced classification metrics on a single held-out split."""
+    """Compute imbalanced classification metrics on a held-out split."""
     y_true_arr = np.asarray(y_true, dtype=int)
     y_prob_arr = np.asarray(y_prob, dtype=float)
     y_pred = (y_prob_arr >= threshold).astype(int)

@@ -1,9 +1,7 @@
-"""Subgraph explainability and witness export for motif-gnn-am.
+"""Human-readable account explanations and witness subgraph exports.
 
-Provides:
-- build_account_explanation: structured English forensic evidence bullets & witness IDs
-- export_witness_dot: Graphviz DOT witness subgraph for academic paper figures
-- export_case_study_markdown: academic Markdown case-study report
+Builds per-account summaries from risk, motif, community, and behavioral
+scores, and exports witness subgraphs as Graphviz DOT or Markdown reports.
 """
 
 from __future__ import annotations
@@ -102,7 +100,7 @@ def build_account_explanation(
     behavior_info: Dict[str, Any],
     motif_findings: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """Build a structured, human-readable forensic explanation for an account."""
+    """Build a human-readable explanation dictionary for one scored account."""
     risk_info = risk_info or {}
     motif_info = motif_info or {}
     community_info = community_info or {}
@@ -228,7 +226,7 @@ def _edge_label(data: Dict[str, Any]) -> str:
 
 
 def export_witness_dot(graph: nx.Graph, account_id: Any, hops: int = 1) -> str:
-    """Export a Graphviz DOT digraph of the witness subgraph around `account_id`."""
+    """Export the witness subgraph around `account_id` in Graphviz DOT format."""
     if account_id not in graph:
         return (
             "digraph Witness {\n"
@@ -287,7 +285,7 @@ def export_case_study_markdown(
     explanations: Sequence[Dict[str, Any]],
     top_k: int = 5,
 ) -> str:
-    """Render an academic Markdown case-study report from account explanations."""
+    """Render account explanations as a Markdown case-study report."""
     if not explanations:
         return "# Case Study Report\n\n_No explanations provided._\n"
 
@@ -298,7 +296,7 @@ def export_case_study_markdown(
     )[: max(1, int(top_k))]
 
     lines: List[str] = [
-        "# Forensic Case Study Report",
+        "# Case Study Report",
         "",
         f"Top-{len(ranked)} highest-risk accounts identified by the motif-gnn-am pipeline.",
         "",
@@ -341,7 +339,7 @@ def export_case_study_markdown(
         lines.append("")
         evidence = exp.get("evidence", []) or []
         if evidence:
-            lines.extend(["**Forensic evidence:**", ""])
+            lines.extend(["**Evidence:**", ""])
             for bullet in evidence:
                 lines.append(f"- {bullet}")
             lines.append("")
